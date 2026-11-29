@@ -7,7 +7,7 @@
 <p>
 	This plugin allows to simulate impulse response of any modelled room or space.
 	The basic principle is based on generating of unit audio impulse and then capturing all
-	it's reflections from environment by special capturing objects that simulate microphone capsules.
+	its reflections from environment by special capturing objects that simulate microphone capsules.
 </p>
 <p>
 	So, in fact, this algorithm is a kind of raytracing algorithm but instead of single rays it
@@ -30,7 +30,7 @@ This allows to understand the final result with minimum number of actions.</p>
 <?php out_image('graph/roombuilder-model', 'The physical model of Room Builder simulations') ?>
 
 <p>The sound source emits unit audio impulse which consists of infinite number of audio rays.</p>
-<p>Each ray has it's own characteristics: the velocity vector v<sub>falling</sub> and the amplitude A<sub>falling</sub>.</p>
+<p>Each ray has its own characteristics: the velocity vector v<sub>falling</sub> and the amplitude A<sub>falling</sub>.</p>
 <p>
 	This ray  reaches the border of two different materials at the the &alpha;<sub>falling</sub> angle to the border's
 	normal vector n<sub>face</sub>.
@@ -46,7 +46,7 @@ This allows to understand the final result with minimum number of actions.</p>
 </p>
 <p>
 	Additionally, the physical model considers that crossing of the border yields to some energy losses K<sub>absorption</sub> (in percents)
-	and that fact that each material has it's own transparency factor K<sub>transparency</sub> (in percents).
+	and that fact that each material has its own transparency factor K<sub>transparency</sub> (in percents).
 </p>
 <p>All these rules can be written using the following equations:</p>
 
@@ -167,9 +167,9 @@ This allows to understand the final result with minimum number of actions.</p>
 <ul>
 	<li><b>Object</b> - current object selector</li>
 	<li><b>Enabled</b> - enables the object in the scene</li>
-	<li><b>X Move</b> - position of the object relative to it's initial location by the X axis.</li>
-	<li><b>Y Move</b> - position of the object relative to it's initial location by the Y axis.</li>
-	<li><b>Z Move</b> - position of the object relative to it's initial location by the Z axis.</li>
+	<li><b>X Move</b> - position of the object relative to its initial location by the X axis.</li>
+	<li><b>Y Move</b> - position of the object relative to its initial location by the Y axis.</li>
+	<li><b>Z Move</b> - position of the object relative to its initial location by the Z axis.</li>
 	<li><b>Yaw</b> - yaw rotation angle of the object.</li>
 	<li><b>Pitch</b> - pitch rotation angle of the object.</li>
 	<li><b>Roll</b> - roll rotation angle of the object.</li>
