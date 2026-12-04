@@ -419,11 +419,11 @@ namespace lsp
                 status_t            reconfigure();
                 status_t            save_sample(const char *path, size_t sample_id);
 
-                void                process_render_requests();
-                void                process_scene_load_requests();
-                void                process_save_sample_requests();
-                void                process_configuration_requests();
-                void                process_gc_requests();
+                size_t              process_render_requests();
+                size_t              process_scene_load_requests();
+                size_t              process_save_sample_requests();
+                size_t              process_configuration_requests();
+                size_t              process_gc_requests();
                 void                process_listen_requests();
                 void                perform_convolution(size_t samples);
                 void                output_parameters();
