@@ -1170,8 +1170,10 @@ namespace lsp
             sConfigurator.query_launch();
         }
 
-        void room_builder::process_render_requests()
+        size_t room_builder::process_render_requests()
         {
+            size_t changes  = 0;
+
             // The render signal is pending?
             if ((nSync & SYNC_TOGGLE_RENDER) && (s3DLauncher.idle()) && (s3DLoader.idle()))
             {
@@ -1179,9 +1181,11 @@ namespace lsp
                 {
                     lsp_trace("Successfully submitted Render launcher task");
                     nSync &= ~SYNC_TOGGLE_RENDER;       // Reset render request flag
+                    ++changes;
                 }
             }
-            else if (s3DLauncher.completed())
+
+            if (s3DLauncher.completed())
             {
                 status_t res = s3DLauncher.code();
                 if (res != STATUS_OK)
@@ -1190,56 +1194,68 @@ namespace lsp
                     enRenderStatus  = s3DLauncher.code();
                 }
                 s3DLauncher.reset();
+                ++changes;
             }
+
+            return changes;
         }
 
-        void room_builder::process_scene_load_requests()
+        size_t room_builder::process_scene_load_requests()
         {
             // Check the state of input file
-            plug::path_t *path      = p3DFile->buffer<plug::path_t>();
-            if (path != NULL)
+            plug::path_t * const path      = p3DFile->buffer<plug::path_t>();
+            if (path == NULL)
+                return 0;
+
+            size_t changes          = 0;
+
+            if ((path->pending()) && (s3DLoader.idle()) && (s3DLauncher.idle())) // There is pending request for 3D file reload
             {
-                if ((path->pending()) && (s3DLoader.idle()) && (s3DLauncher.idle())) // There is pending request for 3D file reload
+                // Copy path
+                ::strncpy(s3DLoader.sPath, path->path(), PATH_MAX-1);
+                s3DLoader.nFlags            = path->flags();
+                s3DLoader.sPath[PATH_MAX-1] = '\0';
+                lsp_trace("Submitted scene file %s", s3DLoader.sPath);
+
+                // Try to submit task
+                if (pExecutor->submit(&s3DLoader))
                 {
-                    // Copy path
-                    ::strncpy(s3DLoader.sPath, path->path(), PATH_MAX-1);
-                    s3DLoader.nFlags            = path->flags();
-                    s3DLoader.sPath[PATH_MAX-1] = '\0';
-                    lsp_trace("Submitted scene file %s", s3DLoader.sPath);
-
-                    // Try to submit task
-                    if (pExecutor->submit(&s3DLoader))
-                    {
-                        lsp_trace("Successfully submitted load task");
-                        nSceneStatus    = STATUS_LOADING;
-                        fSceneProgress  = 0.0f;
-                        path->accept();
-                    }
-                }
-                else if ((path->accepted()) && (s3DLoader.completed())) // The reload request has been processed
-                {
-                    // Update file status and set re-rendering flag
-                    nSceneStatus    = s3DLoader.code();
-                    fSceneProgress  = 100.0f;
-
-                    sScene.swap(&s3DLoader.sScene);
-
-                    // Now we surely can commit changes and reset task state
-                    lsp_trace("File loading task has completed with status %d", int(nSceneStatus));
-                    path->commit();
-                    s3DLoader.reset();
+                    lsp_trace("Successfully submitted load task");
+                    nSceneStatus    = STATUS_LOADING;
+                    fSceneProgress  = 0.0f;
+                    path->accept();
+                    ++changes;
                 }
             }
+
+            if ((path->accepted()) && (s3DLoader.completed())) // The reload request has been processed
+            {
+                // Update file status and set re-rendering flag
+                nSceneStatus    = s3DLoader.code();
+                fSceneProgress  = 100.0f;
+
+                sScene.swap(&s3DLoader.sScene);
+
+                // Now we surely can commit changes and reset task state
+                lsp_trace("File loading task has completed with status %d", int(nSceneStatus));
+                path->commit();
+                s3DLoader.reset();
+                ++changes;
+            }
+
+            return changes;
         }
 
-        void room_builder::process_save_sample_requests()
+        size_t room_builder::process_save_sample_requests()
         {
+            size_t changes = 0;
+
             if (sSaver.idle())
             {
                 // Submit save requests if they are present
                 for (size_t i=0; i<meta::room_builder_metadata::CAPTURES; ++i)
                 {
-                    capture_t *cap      = &vCaptures[i];
+                    capture_t * const cap   = &vCaptures[i];
                     if (!cap->bExport)
                         continue;
 
@@ -1249,55 +1265,62 @@ namespace lsp
                         cap->bExport        = false;
                         cap->pSaveStatus->set_value(STATUS_LOADING);
                         cap->pSaveProgress->set_value(0.0f);
+                        ++changes;
                         break;
                     }
                 }
             }
-            else if (sSaver.completed())
+
+            if (sSaver.completed())
             {
-                capture_t *cap = &vCaptures[sSaver.nSampleID];
+                capture_t * const cap   = &vCaptures[sSaver.nSampleID];
                 cap->pSaveStatus->set_value(sSaver.code());
                 cap->pSaveProgress->set_value(100.0f);
 
                 sSaver.reset();
+                ++changes;
             }
+
+            return changes;
         }
 
-        void room_builder::process_configuration_requests()
+        size_t room_builder::process_configuration_requests()
         {
+            size_t changes  = 0;
+
             // Do we need to launch configurator task?
             if ((sConfigurator.idle()) && (sConfigurator.need_launch()))
             {
                 // Try to launch configurator
-                size_t change_req   = sConfigurator.change_req();
+                const size_t change_req = sConfigurator.change_req();
 
                 if (pExecutor->submit(&sConfigurator))
                 {
                     sConfigurator.commit(change_req);
                     lsp_trace("Successfully submitted reconfigurator task");
+                    ++changes;
                 }
             }
-            else if ((sConfigurator.completed()) && (sSaver.idle()))
+
+            if ((sConfigurator.completed()) && (sSaver.idle()))
             {
                 lsp_trace("Reconfiguration task has completed with status %d", int(sConfigurator.code()));
 
                 // Commit state of convolvers
                 for (size_t i=0; i<meta::room_builder_metadata::CONVOLVERS; ++i)
                 {
-                    convolver_t *c      = &vConvolvers[i];
-                    dspu::Convolver *cv = c->pCurr;
-                    c->pCurr            = c->pSwap;
-                    c->pSwap            = cv;
+                    convolver_t * const c       = &vConvolvers[i];
+                    lsp::swap(c->pCurr, c->pSwap);
                 }
 
                 for (size_t i=0; i<meta::room_builder_metadata::CAPTURES; ++i)
                 {
-                    capture_t  *c   = &vCaptures[i];
+                    capture_t * const c = &vCaptures[i];
 
                     // Bind sample player
                     for (size_t j=0; j<2; ++j)
                     {
-                        channel_t *sc = &vChannels[j];
+                        channel_t * const sc    = &vChannels[j];
                         sc->sPlayer.bind(i, c->pProcessed);
                     }
 
@@ -1307,13 +1330,21 @@ namespace lsp
 
                 // Accept the configurator task
                 sConfigurator.reset();
+                ++changes;
             }
+
+            return changes;
         }
 
-        void room_builder::process_gc_requests()
+        size_t room_builder::process_gc_requests()
         {
+            size_t changes  = 0;
+
             if (sGCTask.completed())
+            {
                 sGCTask.reset();
+                ++changes;
+            }
 
             if (sGCTask.idle())
             {
@@ -1325,8 +1356,13 @@ namespace lsp
                             break;
                 }
                 if (pGCList != NULL)
-                    pExecutor->submit(&sGCTask);
+                {
+                    if (pExecutor->submit(&sGCTask))
+                        ++changes;
+                }
             }
+
+            return changes;
         }
 
         void room_builder::process_listen_requests()
@@ -1337,7 +1373,7 @@ namespace lsp
             // Update capture settings
             for (size_t i=0; i<meta::room_builder_metadata::CAPTURES; ++i)
             {
-                capture_t *cap      = &vCaptures[i];
+                capture_t * const cap   = &vCaptures[i];
 
                 // Need to start audio preview playback?
                 if (cap->sListen.pending())
@@ -1497,11 +1533,19 @@ namespace lsp
 
         void room_builder::process(size_t samples)
         {
-            process_render_requests();
-            process_scene_load_requests();
-            process_save_sample_requests();
+            size_t changes;
+            do
+            {
+                changes     = 0;
+                changes    += process_render_requests();
+                changes    += process_scene_load_requests();
+                changes    += process_save_sample_requests();
+                changes    += process_configuration_requests();
+                changes    += process_gc_requests();
+            } while (changes > 0);
+
             process_listen_requests();
-            process_configuration_requests();
+
             perform_convolution(samples);
             output_parameters();
         }
